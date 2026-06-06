@@ -1,5 +1,5 @@
 import { ref, onMounted, onUnmounted } from 'vue'
-import type { Level } from '@/types/game'
+import type { Level, DiscType } from '@/types/game'
 import { usePhysics } from './usePhysics'
 import { useRenderer } from './useRenderer'
 import { distance } from '@/utils/math'
@@ -18,6 +18,7 @@ export function useGameEngine(
   const {
     disc,
     particles,
+    wind,
     initDisc,
     throwDisc,
     updatePhysics,
@@ -25,6 +26,8 @@ export function useGameEngine(
     checkWaterCollision,
     checkBasketCollision,
     predictTrajectory,
+    generateRandomWind,
+    setDiscType: setPhysicsDiscType,
   } = usePhysics()
 
   const {
@@ -37,6 +40,7 @@ export function useGameEngine(
     renderAimIndicator,
     renderPowerBar,
     renderStartMarker,
+    renderWindIndicator,
   } = useRenderer(null)
 
   const animationId = ref<number | null>(null)
@@ -58,7 +62,8 @@ export function useGameEngine(
     if (level) {
       initDisc(level.startPosition.x, level.startPosition.y)
       lastValidPosition.value = { ...level.startPosition }
-      prerenderTerrain(level.terrain, level.baskets, CANVAS_WIDTH, CANVAS_HEIGHT)
+      generateRandomWind(level.theme)
+      prerenderTerrain(level.terrain, level.baskets, CANVAS_WIDTH, CANVAS_HEIGHT, level.theme)
     }
 
     updateScale()
@@ -172,7 +177,9 @@ export function useGameEngine(
         aimParams.startX,
         aimParams.startY,
         aimParams.angle,
-        aimParams.power
+        aimParams.power,
+        disc.type,
+        wind
       )
       renderAimIndicator(
         aimParams.startX,
@@ -190,6 +197,7 @@ export function useGameEngine(
 
     renderDisc(disc)
     renderParticles(particles.value)
+    renderWindIndicator(CANVAS_WIDTH - 60, 60, wind)
 
     ctx.restore()
   }
@@ -207,12 +215,16 @@ export function useGameEngine(
   const refreshTerrain = () => {
     const level = getCurrentLevel()
     if (level) {
-      prerenderTerrain(level.terrain, level.baskets, CANVAS_WIDTH, CANVAS_HEIGHT)
+      prerenderTerrain(level.terrain, level.baskets, CANVAS_WIDTH, CANVAS_HEIGHT, level.theme)
     }
   }
 
   const getTrajectoryPrediction = (startX: number, startY: number, angle: number, power: number) => {
-    return predictTrajectory(startX, startY, angle, power)
+    return predictTrajectory(startX, startY, angle, power, disc.type, wind)
+  }
+
+  const setDiscType = (type: DiscType) => {
+    setPhysicsDiscType(type)
   }
 
   onMounted(() => {
@@ -227,6 +239,7 @@ export function useGameEngine(
   return {
     disc,
     particles,
+    wind,
     initGame,
     startGameLoop,
     stopGameLoop,
@@ -236,6 +249,7 @@ export function useGameEngine(
     resetDiscPosition,
     refreshTerrain,
     getTrajectoryPrediction,
+    setDiscType,
     CANVAS_WIDTH,
     CANVAS_HEIGHT,
   }

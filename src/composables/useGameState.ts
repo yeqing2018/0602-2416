@@ -1,7 +1,15 @@
 import { reactive, computed, ref } from 'vue'
-import type { GameState, Level, ThrowParams } from '@/types/game'
+import type { GameState, Level, ThrowParams, DiscType } from '@/types/game'
 import { levels } from '@/data/levels'
-import { loadLevelProgress, loadLevelScores, saveLevelProgress, saveLevelScore } from '@/data/levels'
+import {
+  loadLevelProgress,
+  loadLevelScores,
+  saveLevelProgress,
+  saveLevelScore,
+  loadCustomLevels,
+  saveCustomLevel as saveCustomLevelToStorage,
+  saveLeaderboardEntry
+} from '@/data/levels'
 
 export function useGameState() {
   const gameState = reactive<GameState>({
@@ -15,12 +23,24 @@ export function useGameState() {
     gameStatus: 'menu',
     dragStart: null,
     dragCurrent: null,
+    selectedDisc: 'midrange',
+    wind: { speed: 0, direction: 0 },
   })
 
   const discPositionHistory = ref<Map<number, { x: number; y: number }[]>>(new Map())
   const pendingUndoPosition = ref<{ x: number; y: number } | null>(null)
 
-  const gameLevels = reactive<Level[]>(JSON.parse(JSON.stringify(levels)))
+  const buildGameLevels = (): Level[] => {
+    const builtin = JSON.parse(JSON.stringify(levels))
+    const custom = loadCustomLevels().map((level, idx) => ({
+      ...level,
+      id: 1000 + idx,
+      isCustom: true,
+    }))
+    return [...builtin, ...custom]
+  }
+
+  const gameLevels = reactive<Level[]>(buildGameLevels())
   const unlockedLevels = reactive<number[]>(loadLevelProgress())
   const levelScores = reactive<Record<number, { score: number; stars: number }>>(loadLevelScores())
 
@@ -39,8 +59,15 @@ export function useGameState() {
     return 0
   }
 
+  const setDiscType = (type: DiscType) => {
+    gameState.selectedDisc = type
+  }
+
   const initLevel = (levelIndex: number) => {
     if (!unlockedLevels.includes(levelIndex)) return
+
+    const refreshed = buildGameLevels()
+    gameLevels.splice(0, gameLevels.length, ...refreshed)
 
     gameState.currentLevel = levelIndex
     gameState.currentBasket = 0
@@ -56,7 +83,7 @@ export function useGameState() {
 
     discPositionHistory.value = new Map()
 
-    const levelData = JSON.parse(JSON.stringify(levels[levelIndex]))
+    const levelData = JSON.parse(JSON.stringify(gameLevels[levelIndex]))
     gameLevels[levelIndex] = levelData
 
     const startPos = levelData.startPosition
@@ -161,6 +188,15 @@ export function useGameState() {
         saveLevelProgress(unlockedLevels)
       }
     }
+
+    saveLeaderboardEntry({
+      playerName: '玩家',
+      score: gameState.totalStrokes,
+      par: currentPar.value,
+      stars,
+      levelId: currentLevel.value?.id ?? gameState.currentLevel + 1,
+      date: new Date().toLocaleDateString('zh-CN'),
+    })
   }
 
   const resetLevel = () => {
@@ -191,6 +227,35 @@ export function useGameState() {
 
   const goToMenu = () => {
     gameState.gameStatus = 'menu'
+  }
+
+  const startEditor = () => {
+    gameState.gameStatus = 'editor'
+  }
+
+  const exitEditor = () => {
+    gameState.gameStatus = 'menu'
+  }
+
+  const saveCustomLevel = (level: Level) => {
+    const customLevels = loadCustomLevels()
+    const newLevel: Level = {
+      ...level,
+      id: customLevels.length > 0
+        ? Math.max(...customLevels.map(l => l.id), 1000) + 1
+        : 1000,
+      isCustom: true,
+    }
+    saveCustomLevelToStorage(newLevel)
+
+    const refreshed = buildGameLevels()
+    gameLevels.splice(0, gameLevels.length, ...refreshed)
+
+    const newIndex = gameLevels.findIndex(l => l.id === newLevel.id)
+    if (newIndex >= 0 && !unlockedLevels.includes(newIndex)) {
+      unlockedLevels.push(newIndex)
+      saveLevelProgress(unlockedLevels)
+    }
   }
 
   const getAimParams = () => {
@@ -232,5 +297,9 @@ export function useGameState() {
     getAimParams,
     calculateStars,
     consumeUndoPosition,
+    setDiscType,
+    startEditor,
+    exitEditor,
+    saveCustomLevel,
   }
 }

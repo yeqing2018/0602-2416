@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import type { Level } from '@/types/game'
+import { ref, watch, computed } from 'vue'
+import type { Level, DiscType } from '@/types/game'
 import { useGameEngine } from '@/composables/useGameEngine'
 
 const props = defineProps<{
@@ -10,6 +10,7 @@ const props = defineProps<{
   isThrowing: boolean
   getAimParams: () => { angle: number; power: number; startX: number; startY: number } | null
   discPosition: { x: number; y: number } | null
+  selectedDisc: DiscType
 }>()
 
 const emit = defineEmits<{
@@ -20,6 +21,7 @@ const emit = defineEmits<{
   updateAim: [x: number, y: number]
   releaseThrow: []
   cancelAim: []
+  changeDisc: [type: DiscType]
 }>()
 
 const canvasRef = ref<HTMLCanvasElement | null>(null)
@@ -97,6 +99,11 @@ const refreshTerrain = () => {
   gameEngine.refreshTerrain()
 }
 
+const setDiscType = (type: DiscType) => {
+  gameEngine.setDiscType(type)
+  emit('changeDisc', type)
+}
+
 watch(
   () => props.currentLevel,
   (newLevel) => {
@@ -118,10 +125,22 @@ watch(
   }
 )
 
+watch(
+  () => props.selectedDisc,
+  (newType) => {
+    gameEngine.setDiscType(newType)
+  },
+  { immediate: true }
+)
+
+const wind = computed(() => gameEngine.wind)
+
 defineExpose({
   handleThrow,
   resetDisc,
   refreshTerrain,
+  setDiscType,
+  wind,
 })
 </script>
 

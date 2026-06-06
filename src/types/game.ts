@@ -1,3 +1,18 @@
+export type DiscType = 'putter' | 'midrange' | 'driver'
+
+export interface DiscTypeConfig {
+  id: DiscType
+  name: string
+  description: string
+  icon: string
+  color: string
+  liftMultiplier: number
+  dragMultiplier: number
+  maxPowerMultiplier: number
+  accuracy: number
+  glide: number
+}
+
 export interface Disc {
   x: number
   y: number
@@ -8,6 +23,26 @@ export interface Disc {
   isFlying: boolean
   trail: { x: number; y: number }[]
   lastPosition: { x: number; y: number }
+  type: DiscType
+}
+
+export interface Wind {
+  speed: number
+  direction: number
+}
+
+export type CourseTheme = 'park' | 'forest' | 'mountain'
+
+export interface CourseThemeConfig {
+  id: CourseTheme
+  name: string
+  grassColors: string[]
+  treeColor: string
+  trunkColor: string
+  sandColor: string
+  waterColor: string
+  skyColor: string
+  basketColor: string
 }
 
 export interface ThrowParams {
@@ -38,11 +73,13 @@ export interface Level {
   name: string
   description: string
   par: number
+  theme: CourseTheme
   startPosition: { x: number; y: number }
   baskets: Basket[]
   terrain: TerrainElement[]
   boundaries: { x: number; y: number; width: number; height: number }
   unlocked: boolean
+  isCustom?: boolean
   bestScore?: number
   stars?: number
 }
@@ -55,9 +92,26 @@ export interface GameState {
   isAiming: boolean
   isThrowing: boolean
   throwParams: ThrowParams | null
-  gameStatus: 'menu' | 'playing' | 'completed'
+  gameStatus: 'menu' | 'playing' | 'completed' | 'editor'
   dragStart: { x: number; y: number } | null
   dragCurrent: { x: number; y: number } | null
+  selectedDisc: DiscType
+  wind: Wind
+}
+
+export interface LeaderboardEntry {
+  playerName: string
+  score: number
+  par: number
+  stars: number
+  levelId: number
+  date: string
+}
+
+export interface EditorState {
+  isActive: boolean
+  selectedTool: 'basket' | 'tree' | 'sand' | 'water' | 'start' | null
+  editingLevel: Level | null
 }
 
 export interface Particle {
