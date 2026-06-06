@@ -19,6 +19,7 @@ const {
   currentBasketPar,
   isPlaying,
   isCompleted,
+  pendingUndoPosition,
   initLevel,
   startAiming,
   updateAiming,
@@ -30,6 +31,7 @@ const {
   undoStroke,
   goToMenu,
   getAimParams,
+  consumeUndoPosition,
 } = useGameState()
 
 const gameCanvasRef = ref<InstanceType<typeof GameCanvas> | null>(null)
@@ -132,6 +134,22 @@ watch(
   () => {
     discPosition.value = null
   }
+)
+
+watch(
+  () => pendingUndoPosition.value,
+  (newPos) => {
+    if (newPos) {
+      const pos = consumeUndoPosition()
+      if (pos) {
+        discPosition.value = { ...pos }
+        setTimeout(() => {
+          discPosition.value = null
+        }, 100)
+      }
+    }
+  },
+  { deep: true }
 )
 </script>
 

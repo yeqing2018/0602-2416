@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, onMounted, onUnmounted } from 'vue'
+import { ref, watch } from 'vue'
 import type { Level } from '@/types/game'
 import { useGameEngine } from '@/composables/useGameEngine'
 
@@ -117,14 +117,6 @@ watch(
     }
   }
 )
-
-onMounted(() => {
-  window.addEventListener('resize', gameEngine.updateScale)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('resize', gameEngine.updateScale)
-})
 
 defineExpose({
   handleThrow,

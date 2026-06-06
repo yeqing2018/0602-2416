@@ -1,4 +1,4 @@
-import { reactive, computed } from 'vue'
+import { reactive, computed, ref } from 'vue'
 import type { GameState, Level, ThrowParams } from '@/types/game'
 import { levels } from '@/data/levels'
 import { loadLevelProgress, loadLevelScores, saveLevelProgress, saveLevelScore } from '@/data/levels'
@@ -16,6 +16,9 @@ export function useGameState() {
     dragStart: null,
     dragCurrent: null,
   })
+
+  const discPositionHistory = ref<Map<number, { x: number; y: number }[]>>(new Map())
+  const pendingUndoPosition = ref<{ x: number; y: number } | null>(null)
 
   const gameLevels = reactive<Level[]>(JSON.parse(JSON.stringify(levels)))
   const unlockedLevels = reactive<number[]>(loadLevelProgress())
@@ -49,9 +52,15 @@ export function useGameState() {
     gameState.gameStatus = 'playing'
     gameState.dragStart = null
     gameState.dragCurrent = null
+    pendingUndoPosition.value = null
+
+    discPositionHistory.value = new Map()
 
     const levelData = JSON.parse(JSON.stringify(levels[levelIndex]))
     gameLevels[levelIndex] = levelData
+
+    const startPos = levelData.startPosition
+    discPositionHistory.value.set(0, [{ ...startPos }])
   }
 
   const startAiming = (x: number, y: number) => {
@@ -83,12 +92,23 @@ export function useGameState() {
       return null
     }
 
+    const prevPosition = {
+      x: gameState.dragStart.x,
+      y: gameState.dragStart.y,
+    }
+
     const params: ThrowParams = {
       angle,
       power,
-      startX: gameState.dragStart.x,
-      startY: gameState.dragStart.y,
+      startX: prevPosition.x,
+      startY: prevPosition.y,
     }
+
+    const basketIdx = gameState.currentBasket
+    if (!discPositionHistory.value.has(basketIdx)) {
+      discPositionHistory.value.set(basketIdx, [])
+    }
+    discPositionHistory.value.get(basketIdx)!.push(prevPosition)
 
     gameState.throwParams = params
     gameState.isAiming = false
@@ -114,13 +134,17 @@ export function useGameState() {
   const completeBasket = () => {
     if (!currentLevel.value) return
 
-    currentLevel.value.baskets[gameState.currentBasket].completed = true
+    const finishedBasket = currentLevel.value.baskets[gameState.currentBasket]
+    finishedBasket.completed = true
 
     const nextBasket = currentLevel.value.baskets.findIndex(b => !b.completed)
     if (nextBasket === -1) {
       completeLevel()
     } else {
       gameState.currentBasket = nextBasket
+      const newBasketStartPos = { x: finishedBasket.x, y: finishedBasket.y }
+      discPositionHistory.value.set(nextBasket, [newBasketStartPos])
+      pendingUndoPosition.value = newBasketStartPos
     }
   }
 
@@ -147,8 +171,22 @@ export function useGameState() {
     if (gameState.isThrowing || gameState.basketStrokes.length === 0) return
     if ((gameState.basketStrokes[gameState.currentBasket] || 0) === 0) return
 
-    gameState.basketStrokes[gameState.currentBasket]--
+    const basketIdx = gameState.currentBasket
+    const history = discPositionHistory.value.get(basketIdx)
+    if (!history || history.length <= 1) return
+
+    history.pop()
+    const restorePos = history[history.length - 1]
+
+    gameState.basketStrokes[basketIdx]--
     gameState.totalStrokes--
+    pendingUndoPosition.value = { ...restorePos }
+  }
+
+  const consumeUndoPosition = (): { x: number; y: number } | null => {
+    const pos = pendingUndoPosition.value
+    pendingUndoPosition.value = null
+    return pos
   }
 
   const goToMenu = () => {
@@ -179,6 +217,7 @@ export function useGameState() {
     isPlaying,
     isCompleted,
     allBasketsCompleted,
+    pendingUndoPosition,
     initLevel,
     startAiming,
     updateAiming,
@@ -192,5 +231,6 @@ export function useGameState() {
     goToMenu,
     getAimParams,
     calculateStars,
+    consumeUndoPosition,
   }
 }
