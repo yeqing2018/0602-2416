@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { Star, Trophy, RotateCcw, ArrowRight, Home, Target } from 'lucide-vue-next'
+import { ref, computed, watch } from 'vue'
+import { Star, Trophy, RotateCcw, ArrowRight, Home, Save, Check } from 'lucide-vue-next'
+import { saveLeaderboardEntry } from '@/data/levels'
+import type { LeaderboardEntry } from '@/types/game'
 
 const props = defineProps<{
   show: boolean
@@ -8,6 +10,7 @@ const props = defineProps<{
   totalStrokes: number
   par: number
   hasNextLevel: boolean
+  levelId?: number
 }>()
 
 const emit = defineEmits<{
@@ -16,6 +19,16 @@ const emit = defineEmits<{
   menu: []
   close: []
 }>()
+
+const playerName = ref('')
+const saved = ref(false)
+
+watch(() => props.show, (show) => {
+  if (show) {
+    playerName.value = ''
+    saved.value = false
+  }
+})
 
 const stars = computed(() => {
   const diff = props.totalStrokes - props.par
@@ -48,6 +61,20 @@ const strokeDiffColor = computed(() => {
   if (diff > 0) return 'text-red-400'
   return 'text-white'
 })
+
+const handleSaveScore = () => {
+  if (!playerName.value.trim() || !props.levelId) return
+  const entry: LeaderboardEntry = {
+    playerName: playerName.value.trim(),
+    score: props.totalStrokes,
+    par: props.par,
+    stars: stars.value,
+    levelId: props.levelId,
+    date: new Date().toLocaleDateString('zh-CN'),
+  }
+  saveLeaderboardEntry(entry)
+  saved.value = true
+}
 </script>
 
 <template>
@@ -104,6 +131,31 @@ const strokeDiffColor = computed(() => {
                 <div class="bg-emerald-800/50 rounded-xl p-4">
                   <div class="text-emerald-300 text-xs uppercase tracking-wider mb-1">成绩</div>
                   <div :class="['font-bold text-2xl', strokeDiffColor]">{{ strokeDiffText }}</div>
+                </div>
+              </div>
+
+              <div class="mb-6">
+                <div v-if="!saved" class="flex gap-2">
+                  <input
+                    v-model="playerName"
+                    type="text"
+                    placeholder="输入你的名字保存成绩..."
+                    maxlength="12"
+                    class="flex-1 px-4 py-3 bg-slate-800/80 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition-all"
+                    @keyup.enter="handleSaveScore"
+                  />
+                  <button
+                    :disabled="!playerName.trim()"
+                    class="flex items-center gap-2 px-5 py-3 bg-gradient-to-r from-amber-500 to-yellow-600 hover:from-amber-400 hover:to-yellow-500 disabled:from-slate-600 disabled:to-slate-700 disabled:cursor-not-allowed text-white font-bold rounded-xl transition-all duration-200 hover:scale-105 active:scale-95 disabled:hover:scale-100"
+                    @click="handleSaveScore"
+                  >
+                    <Save class="w-5 h-5" />
+                    <span>保存</span>
+                  </button>
+                </div>
+                <div v-else class="flex items-center justify-center gap-2 py-3 bg-emerald-800/50 rounded-xl border border-emerald-600/30">
+                  <Check class="w-5 h-5 text-emerald-400" />
+                  <span class="text-emerald-300 font-medium">成绩已保存到排行榜!</span>
                 </div>
               </div>
 

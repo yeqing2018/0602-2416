@@ -2,7 +2,6 @@
 import { ref, computed, watch, nextTick } from 'vue'
 import { Trophy, Palette } from 'lucide-vue-next'
 import { useGameState } from '@/composables/useGameState'
-import { saveLeaderboardEntry } from '@/data/levels'
 import type { Level, DiscType, Wind } from '@/types/game'
 import MainMenu from '@/components/MainMenu.vue'
 import GameCanvas from '@/components/GameCanvas.vue'
@@ -155,19 +154,6 @@ const handleChangeDisc = (type: DiscType) => {
   setDiscType(type)
 }
 
-const handleSaveToLeaderboard = () => {
-  if (!currentLevel.value) return
-  const stars = calculateStars(gameState.totalStrokes, currentPar.value)
-  saveLeaderboardEntry({
-    playerName: '玩家',
-    score: gameState.totalStrokes,
-    par: currentPar.value,
-    stars,
-    levelId: currentLevel.value.id,
-    date: new Date().toLocaleDateString('zh-CN'),
-  })
-}
-
 const handleEditorSave = (level: Level) => {
   saveCustomLevel(level)
 }
@@ -226,15 +212,6 @@ watch(
     }
   },
   { deep: true, immediate: true }
-)
-
-watch(
-  () => isCompleted.value,
-  (completed) => {
-    if (completed) {
-      handleSaveToLeaderboard()
-    }
-  }
 )
 </script>
 
@@ -355,6 +332,7 @@ watch(
       :total-strokes="gameState.totalStrokes"
       :par="currentPar"
       :has-next-level="hasNextLevel"
+      :level-id="currentLevel.id"
       @replay="handleReplay"
       @next-level="handleNextLevel"
       @menu="handleMenu"
@@ -365,6 +343,8 @@ watch(
       :show="showLeaderboard"
       :level-id="currentLevel?.id"
       :level-name="currentLevel?.name"
+      :current-score="gameState.totalStrokes"
+      :current-stars="currentLevel ? calculateStars(gameState.totalStrokes, currentPar) : 0"
       @close="showLeaderboard = false"
     />
 

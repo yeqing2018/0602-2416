@@ -8,6 +8,8 @@ const props = defineProps<{
   show: boolean
   levelId?: number
   levelName?: string
+  currentScore?: number
+  currentStars?: number
 }>()
 
 const emit = defineEmits<{
@@ -89,9 +91,9 @@ const saveScore = () => {
 
   const entry: LeaderboardEntry = {
     playerName: playerName.value.trim(),
-    score: currentLevel.value.par,
+    score: props.currentScore ?? currentLevel.value.par,
     par: currentLevel.value.par,
-    stars: 3,
+    stars: props.currentStars ?? 0,
     levelId: selectedLevelId.value,
     date: new Date().toLocaleDateString('zh-CN')
   }
@@ -189,6 +191,9 @@ const saveScore = () => {
                 class="flex-1 min-w-[200px] px-4 py-2.5 bg-slate-800/80 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition-all"
                 @keyup.enter="saveScore"
               />
+              <div v-if="currentScore !== undefined" class="px-4 py-2.5 bg-slate-800/80 border border-slate-700 rounded-xl text-white">
+                当前成绩: <span class="font-bold text-orange-400">{{ currentScore }}</span> 杆
+              </div>
               <button
                 :disabled="!playerName.trim()"
                 class="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-400 hover:to-orange-500 disabled:from-slate-600 disabled:to-slate-700 disabled:cursor-not-allowed text-white font-medium rounded-xl transition-all duration-200 hover:scale-105 active:scale-95 disabled:hover:scale-100"
